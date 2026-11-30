@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>먹은만큼 정산</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<!-- 글꼴: Pretendard (SIL Open Font License) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <!--
   먹은만큼 정산 — 영수증 사진으로 먹은 만큼 나누는 정산 웹앱
 
@@ -15,7 +14,7 @@
   이 파일의 HTML·CSS·자바스크립트는 AI(Claude)로 생성한 초안입니다.
   각 함수 위에 [AI 생성]을 달았습니다. 팀에서 고친 부분은 [팀 수정]으로 바꿔 표시하세요.
 
-  사용 라이브러리: p5.js 1.11.1 (화면 그리기·드래그), Tesseract.js 5.1.1 (브라우저 안 글자 인식)
+  사용 라이브러리: p5.js 1.11.1 (화면 그리기·드래그), Tesseract.js 5.1.1 (브라우저 안 글자 인식), 글꼴 Pretendard
 -->
 <style>
 /* 레이아웃: 위쪽 단계 표시 + 한 번에 한 단계씩 보이는 작업 영역. 3단계는 왼쪽 영수증 종이, 오른쪽 사람·막대그래프 캔버스 */
@@ -180,6 +179,77 @@ textarea {
   .brand h1 { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+/* ===== 디자인 2: 금융앱 스타일 [AI 생성] =====
+   흰 카드 + 회색 바탕, 테두리 대신 면 색으로 구분, 파란 강조색, 큰 숫자 (토스 같은 정산 앱 형식 참고) */
+:root {
+  --bg: #f2f4f6; --surface: #ffffff; --soft: #f2f4f6; --ink: #191f28; --muted: #6b7684; --line: #e5e8eb;
+  --paper: #f9fafb; --paper-ink: #191f28; --paper-line: #e5e8eb;
+  --accent: #3182f6; --accent-ink: #ffffff; --accent-soft: #e8f3ff;
+  --warn: #f04452; --warn-soft: #fff0f1; --drink: #f04452; --drink-soft: #fff0f1; --ok: #00a86b;
+  --font-display: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-body: var(--font-display); --font-num: var(--font-display);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101013; --surface: #1d1d22; --soft: #27272e; --ink: #f2f2f5; --muted: #9e9ea7; --line: #2e2e36;
+    --paper: #26262d; --paper-ink: #f2f2f5; --paper-line: #34343d;
+    --accent: #4c9bff; --accent-ink: #ffffff; --accent-soft: #1a2b45;
+    --warn: #ff6b78; --warn-soft: #3a1d23; --drink: #ff6b78; --drink-soft: #3a1d23; --ok: #2ed39a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101013; --surface: #1d1d22; --soft: #27272e; --ink: #f2f2f5; --muted: #9e9ea7; --line: #2e2e36;
+  --paper: #26262d; --paper-ink: #f2f2f5; --paper-line: #34343d;
+  --accent: #4c9bff; --accent-ink: #ffffff; --accent-soft: #1a2b45;
+  --warn: #ff6b78; --warn-soft: #3a1d23; --drink: #ff6b78; --drink-soft: #3a1d23; --ok: #2ed39a;
+  color-scheme: dark;
+}
+body { letter-spacing: -0.01em; }
+.num, input.price, .sum b, .chip .num { font-variant-numeric: tabular-nums; font-family: var(--font-body); }
+.brand h1 { font-weight: 800; font-size: 26px; letter-spacing: -0.03em; }
+.brand p { font-size: 14px; }
+button, .btn { border: 0; background: var(--soft); border-radius: 12px; font-weight: 600; padding: 9px 16px; min-height: 40px; color: var(--ink); }
+button:hover { border-color: transparent; filter: brightness(0.96); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 12px 22px; font-weight: 700; font-size: 15px; }
+button.quiet { background: transparent; color: var(--muted); }
+button.toggle[aria-pressed="true"] { background: var(--drink-soft); color: var(--drink); border: 0; }
+.steps { gap: 10px; }
+.steps button { border: 0; border-radius: 16px; padding: 12px 14px; background: var(--surface); color: var(--muted); }
+.steps .n { border: 0; background: var(--soft); color: var(--muted); font-family: var(--font-body); font-weight: 700; }
+.steps button.done { color: var(--ink); }
+.steps button.done .n { background: var(--accent-soft); color: var(--accent); }
+.steps button[aria-current="step"] { color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.steps button[aria-current="step"] .t { font-weight: 700; }
+.steps button:disabled { opacity: 1; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); }
+.steps button:disabled .n { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.panel { border: 0; border-radius: 24px; padding: 26px 28px; gap: 18px; }
+.panel h2 { font-weight: 700; font-size: 22px; letter-spacing: -0.02em; }
+label.drop { border: 2px dashed var(--line); border-radius: 20px; background: var(--soft); padding: 38px 16px; }
+label.drop strong { color: var(--accent); font-size: 18px; font-weight: 700; }
+label.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.paste, .crop { border: 0; background: var(--soft); border-radius: 18px; }
+.paste summary { font-weight: 700; }
+.chip { border: 0; background: var(--soft); border-radius: 14px; padding: 6px 6px 6px 14px; }
+.chip button { background: var(--surface); border-radius: 10px; }
+.chip button.del { color: var(--warn); }
+.tabs button { background: transparent; color: var(--muted); border-radius: 10px; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
+input[type="text"], input[type="number"], input[inputmode], select { border: 1.5px solid transparent; background: var(--soft); border-radius: 12px; }
+input[type="text"]:focus, input[type="number"]:focus, input[inputmode]:focus, select:focus { border-color: var(--accent); background: var(--surface); outline: none; }
+.check-note { border: 0; border-radius: 12px; }
+.photo { border: 0; border-radius: 18px; background: var(--soft); }
+.sum { background: var(--soft); border-radius: 14px; padding: 12px 16px; }
+.person { border: 0; background: var(--soft); border-radius: 14px; padding: 4px; }
+.person button { background: var(--surface); }
+.person input { background: var(--surface); }
+.hint b { color: var(--accent); }
+.card-img { border: 0; border-radius: 20px; background: var(--soft); }
+textarea { border: 0; background: var(--soft); border-radius: 16px; }
+.bar { background: var(--soft); }
+#leftover { font-weight: 600; }
+@media (max-width: 760px) { .panel { padding: 18px; border-radius: 20px; } }
 </style>
 </head>
 <body>

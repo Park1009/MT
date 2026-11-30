@@ -4,7 +4,7 @@
 // ============================================================
 
 const SAVE_KEY = 'meogeun-mankeum-v1';
-const PALETTE = ['#e4572e', '#2e86ab', '#e9a23b', '#6a4c93', '#3a9e68', '#d1495b', '#1b998b', '#9c6644'];
+const PALETTE = ['#3182f6', '#00c4a7', '#ffb331', '#8b5cf6', '#ff6b78', '#00b8e6', '#fe7a36', '#7a8699'];
 let state = null;          // 저장되는 정산 데이터
 const photos = {};         // 영수증 id → 사진 주소 (저장하지 않음)
 let idSeq = 1;
@@ -817,70 +817,65 @@ function kakaoText(t) {
 
 // [AI 생성] 결과 카드를 p5 그래픽으로 그려 이미지로 보여줌
 function drawResultCard(t) {
-  const W = 720, pad = 48, inner = W - pad * 2;
+  // 결과 카드는 저장해서 카톡방에 올리는 이미지라 화면 색과 상관없이 늘 밝은 색으로 그림
+  const C = { bg: '#f2f4f6', card: '#ffffff', ink: '#191f28', muted: '#6b7684', line: '#e5e8eb', accent: '#3182f6', soft: '#e8f3ff', warn: '#f04452' };
+  const W = 720, pad = 52, inner = W - pad * 2;
   const g0 = createGraphics(W, 10);
   g0.textFont(FONT_BODY); g0.textSize(16);
-  const blocks = state.people.map(p => {
-    const lines = wrapWords(g0, t.per[p.id].parts.join(' · ') || '먹은 메뉴 없음', inner - 64);
-    return { p, lines };
-  });
+  const blocks = state.people.map(p => ({ p, lines: wrapWords(g0, t.per[p.id].parts.join(' · ') || '먹은 메뉴 없음', inner - 210) }));
   g0.remove();
-  const H = 24 + 64 + 36 + 32 + state.receipts.length * 30 + 28 + 40 +
-    blocks.reduce((s, b) => s + 32 + b.lines.length * 24 + 26, 0) + 24 + (t.unassigned ? 28 : 0) + 64 + 24;
+  const payer = personById(state.payer);
+  const H = 244 + state.receipts.length * 30 + blocks.reduce((s, b) => s + 46 + b.lines.length * 22, 0) + (t.unassigned ? 34 : 0) + 96;   // 아래 그리는 순서대로 더한 높이
   if (cardG) cardG.remove();
   const g = createGraphics(W, H);
   g.pixelDensity(2);
-  g.background('#e9ecef');
-  // 종이
-  const top = 24, bottom = H - 24;
-  g.noStroke(); g.fill('#fffdf5');
-  g.rect(24, top + 10, W - 48, bottom - top - 20);
-  zigzag(g, 24, W - 24, top + 10, -1, '#fffdf5');
-  zigzag(g, 24, W - 24, bottom - 10, 1, '#fffdf5');
-  let y = top + 64;
-  g.fill('#26241f'); g.textFont(FONT_DISPLAY); g.textSize(38); g.textAlign(LEFT, BASELINE);
-  g.text('먹은만큼 정산', pad, y);
+  g.background(C.bg);
+  g.noStroke(); g.fill(C.card); g.rect(24, 24, W - 48, H - 48, 28);
+  let y = 24 + 58;
   const d = new Date();
-  g.textFont(FONT_NUM); g.textSize(15); g.fill('#6b665b'); g.textAlign(RIGHT, BASELINE);
-  g.text(`${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, W - pad, y);
-  y += 36;
-  dashed(g, pad, W - pad, y); y += 32;
+  g.fill(C.muted); g.textFont(FONT_BODY); g.textSize(16); g.textAlign(LEFT, BASELINE);
+  g.text(`먹은만큼 정산 · ${d.getMonth() + 1}월 ${d.getDate()}일`, pad, y);
+  y += 58;
+  g.fill(C.ink); g.textStyle(BOLD); g.textSize(46); g.text(won(t.grand), pad, y);
+  g.textStyle(NORMAL); g.textSize(17); g.fill(C.muted);
+  g.text(`${state.people.length}명` + (payer ? ` · 결제한 사람 ${payer.name}` : ''), pad, y + 34);
+  y += 74;
   g.textSize(16);
   state.receipts.forEach(r => {
-    g.fill('#26241f'); g.textFont(FONT_BODY); g.textAlign(LEFT, BASELINE); g.text(r.name, pad, y);
-    g.textFont(FONT_NUM); g.textAlign(RIGHT, BASELINE); g.text(won(receiptSum(r)), W - pad, y);
+    g.fill(C.muted); g.textAlign(LEFT, BASELINE); g.text(r.name, pad, y);
+    g.fill(C.ink); g.textAlign(RIGHT, BASELINE); g.text(won(receiptSum(r)), W - pad, y);
     y += 30;
   });
-  g.textFont(FONT_BODY); g.textStyle(BOLD); g.textAlign(LEFT, BASELINE);
-  g.text(`합계 · ${state.people.length}명`, pad, y + 4);
-  g.textFont(FONT_NUM); g.textAlign(RIGHT, BASELINE); g.text(won(t.grand), W - pad, y + 4);
-  g.textStyle(NORMAL);
-  y += 28; dashed(g, pad, W - pad, y); y += 40;
-  const payer = personById(state.payer);
+  g.stroke(C.line); g.strokeWeight(1.5); g.line(pad, y - 8, W - pad, y - 8); g.noStroke();
+  y += 30;
   blocks.forEach(b => {
     drawFace(g, pad + 22, y - 6, 44, PALETTE[b.p.c], false, b.p.drink);
-    g.fill('#26241f'); g.textFont(FONT_BODY); g.textStyle(BOLD); g.textSize(22); g.textAlign(LEFT, BASELINE);
-    g.text(b.p.name, pad + 58, y + 2);
+    g.fill(C.ink); g.textFont(FONT_BODY); g.textStyle(BOLD); g.textSize(20); g.textAlign(LEFT, BASELINE);
+    g.text(b.p.name, pad + 58, y);
     if (payer && payer.id === b.p.id) {
       const nw = g.textWidth(b.p.name);
-      g.textStyle(NORMAL); g.textSize(13); g.fill('#0d7f62');
-      g.text('결제함', pad + 66 + nw, y);
+      g.textSize(12); const tw = g.textWidth('결제함') + 14;
+      g.fill(C.soft); g.rect(pad + 66 + nw, y - 17, tw, 22, 6);
+      g.fill(C.accent); g.text('결제함', pad + 73 + nw, y - 1);
     }
-    g.textStyle(NORMAL);
-    g.textFont(FONT_NUM); g.textSize(26); g.fill('#26241f'); g.textAlign(RIGHT, BASELINE);
-    g.text(won(t.per[b.p.id].amount), W - pad, y + 4);
-    g.textFont(FONT_BODY); g.textSize(16); g.fill('#6b665b'); g.textAlign(LEFT, BASELINE);
-    let ly = y + 32;
-    b.lines.forEach(line => { g.text(line, pad + 58, ly); ly += 24; });
-    y = ly + 26;
+    g.textSize(22); g.fill(C.ink); g.textAlign(RIGHT, BASELINE);
+    g.text(won(t.per[b.p.id].amount), W - pad, y + 2);
+    g.textStyle(NORMAL); g.textSize(14); g.fill(C.muted); g.textAlign(LEFT, BASELINE);
+    let ly = y + 24;
+    b.lines.forEach(line => { g.text(line, pad + 58, ly); ly += 22; });
+    if (payer && payer.id !== b.p.id) { g.fill(C.accent); g.textAlign(RIGHT, BASELINE); g.text(`${payer.name}에게 보내기`, W - pad, y + 24); }
+    y = ly + 22;
   });
-  dashed(g, pad, W - pad, y - 14); y += 24;
-  g.textFont(FONT_BODY); g.textSize(17); g.fill('#26241f'); g.textAlign(LEFT, BASELINE);
-  if (t.unassigned) { g.fill('#b5420f'); g.text(`아직 안 나눈 메뉴 ${won(t.unassigned)}은 빠져 있어요`, pad, y); y += 28; g.fill('#26241f'); }
-  g.text(payer ? `${payer.name}에게 보내 주세요` : '각자 금액만큼 보내 주세요', pad, y);
+  g.textFont(FONT_BODY); g.textSize(16); g.textAlign(LEFT, BASELINE);
+  if (t.unassigned) { g.fill(C.warn); g.text(`아직 안 나눈 메뉴 ${won(t.unassigned)}은 빠져 있어요`, pad, y); y += 34; }
+  g.fill(C.soft); g.rect(pad, y - 8, inner, 50, 14);
+  g.fill(C.accent); g.textStyle(BOLD); g.textAlign(CENTER, CENTER);
+  g.text(payer ? `${payer.name}에게 보내 주세요` : '각자 금액만큼 보내 주세요', W / 2, y + 17);
+  g.textStyle(NORMAL);
   cardG = g;
   document.getElementById('cardImg').src = g.elt.toDataURL('image/png');
 }
+
 
 // [AI 생성] 글자를 폭에 맞춰 줄바꿈
 function wrapWords(g, s, maxW) {
@@ -919,9 +914,9 @@ function zigzag(g, x1, x2, y, dir, col) {
 //  p5.js: 3단계 캔버스 (영수증 종이, 얼굴, 칸, 막대그래프)
 // ============================================================
 
-const FONT_BODY = 'IBM Plex Sans KR';
-const FONT_NUM = 'IBM Plex Mono';
-const FONT_DISPLAY = 'Do Hyeon';
+const FONT_BODY = 'Pretendard Variable';
+const FONT_NUM = 'Pretendard Variable';
+const FONT_DISPLAY = 'Pretendard Variable';
 let cnv, wrapEl;
 let COL = {};             // 테마 색 (CSS 변수에서 읽음)
 let LAY = null;           // 화면 배치
@@ -935,7 +930,7 @@ let reduceMotion = false;
 // [AI 생성] CSS 색 토큰 읽기 (다크 모드 전환 시 다시 읽음)
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  ['bg', 'surface', 'ink', 'muted', 'line', 'paper', 'paper-ink', 'paper-line', 'accent', 'accent-soft', 'warn', 'warn-soft']
+  ['bg', 'surface', 'soft', 'ink', 'muted', 'line', 'paper', 'paper-ink', 'paper-line', 'accent', 'accent-soft', 'warn', 'warn-soft', 'drink', 'drink-soft', 'ok']
     .forEach(k => { COL[k] = cs.getPropertyValue('--' + k).trim() || '#888'; });
 }
 
@@ -1016,127 +1011,132 @@ function drawReceiptTabs() {
   textFont(FONT_BODY); textSize(14);
   LAY.tabs = [];
   state.receipts.forEach((r, i) => {
-    const w = Math.min(textWidth(r.name) + 28, 160);
+    const label = `${r.name} ${won(receiptSum(r)).replace('원', '')}`;
+    const w = Math.min(textWidth(label) + 30, 180);
     const on = i === state.current;
-    noStroke(); fill(on ? COL.paper : COL['accent-soft']);
-    rect(x, 0, w, rec.tabsH + 10, 10, 10, 0, 0);
-    fill(on ? COL['paper-ink'] : COL.ink);
-    textAlign(CENTER, CENTER); textStyle(on ? BOLD : NORMAL);
-    text(fitText(r.name, w - 16), x + w / 2, rec.tabsH / 2 + 2);
+    noStroke(); fill(on ? COL.ink : COL.surface);
+    rect(x, 2, w, rec.tabsH - 4, 12);
+    fill(on ? COL.surface : COL.muted);
+    textAlign(CENTER, CENTER); textStyle(BOLD);
+    text(fitText(label, w - 16), x + w / 2, rec.tabsH / 2 + 1);
     textStyle(NORMAL);
     LAY.tabs.push({ i, x, y: 0, w, h: rec.tabsH });
     x += w + 6;
   });
 }
 
+
 // [AI 생성] 영수증 종이와 메뉴 줄
 function drawReceiptPaper() {
   const rec = LAY.rec, r = curReceipt();
   if (!r) return;
   const x = rec.x, y = rec.paperTop, w = rec.w;
-  noStroke(); fill(0, 0, 0, 18);
-  rect(x + 3, y + 4, w, rec.paperH, 4);
-  fill(COL.paper);
-  rect(x, y, w, rec.paperH - 10, 4, 4, 0, 0);
-  zigzag(window, x, x + w, y + rec.paperH - 10, 1, COL.paper);
+  noStroke(); fill(COL.paper);
+  rect(x, y, w, rec.paperH - 6, 20);
   // 머리말
-  fill(COL['paper-ink']); textFont(FONT_DISPLAY); textSize(24); textAlign(CENTER, BASELINE);
-  text('영 수 증', x + w / 2, y + 34);
-  textFont(FONT_BODY); textSize(13); fill('#6b665b');
-  text(r.name + (photos[r.id] ? ' · 사진에서 읽음' : ''), x + w / 2, y + 54);
-  dashed(window, x + 16, x + w - 16, y + 66);
+  fill(COL['paper-ink']); textFont(FONT_BODY); textStyle(BOLD); textSize(18); textAlign(LEFT, BASELINE);
+  text('영수증 ' + r.name, x + 18, y + 34);
+  textStyle(NORMAL); textSize(13); fill(COL.muted);
+  text(`메뉴 ${r.items.length}개` + (photos[r.id] ? ' · 사진에서 읽음' : ''), x + 18, y + 54);
+  stroke(COL['paper-line']); strokeWeight(1); line(x + 18, y + 66, x + w - 18, y + 66); noStroke();
   // 메뉴 줄
   const sel = selectedId;
   r.items.forEach((it, i) => {
     const ry = rec.rowsTop + i * rec.rowH;
     const isDrag = dragging && dragging.moved && dragging.item === it;
     const hover = !dragging && hoverRow() === it;
-    if (it.id === sel) { noStroke(); fill(COL.accent); rect(x + 6, ry + 2, w - 12, rec.rowH - 4, 6); fill(COL.paper); rect(x + 8, ry + 4, w - 16, rec.rowH - 8, 5); }
-    else if (hover) { noStroke(); fill(0, 0, 0, 12); rect(x + 6, ry + 2, w - 12, rec.rowH - 4, 6); }
+    if (it.id === sel) { noStroke(); fill(COL['accent-soft']); stroke(COL.accent); strokeWeight(1.5); rect(x + 8, ry + 2, w - 16, rec.rowH - 4, 10); noStroke(); }
+    else if (hover) { noStroke(); fill(COL.line); rect(x + 8, ry + 2, w - 16, rec.rowH - 4, 10); }
     push();
     if (isDrag) drawingContext.globalAlpha = 0.35;
-    drawAssignMark(it, x + 22, ry + rec.rowH / 2);
-    let nx = x + 40;
-    if (it.drink) { drawMug(window, nx + 6, ry + rec.rowH / 2, 0.8, '#6b665b'); nx += 18; }
+    drawAssignMark(it, x + 26, ry + rec.rowH / 2);
+    let nx = x + 46;
+    if (it.drink) {   // 술·음료 표시: 작은 '술' 딱지
+      noStroke(); fill(COL['drink-soft']); rect(nx, ry + rec.rowH / 2 - 9, 22, 18, 5);
+      fill(COL.drink); textFont(FONT_BODY); textStyle(BOLD); textSize(11); textAlign(CENTER, CENTER); text('술', nx + 11, ry + rec.rowH / 2);
+      textStyle(NORMAL); nx += 28;
+    }
     const priceStr = won(Number(it.price) || 0);
-    textFont(FONT_NUM); textSize(14);
+    textFont(FONT_NUM); textSize(15); textStyle(BOLD);
     const pw = textWidth(priceStr);
-    textFont(FONT_BODY); textSize(15); fill(COL['paper-ink']); textAlign(LEFT, CENTER);
-    const nm = fitText(it.name || '이름 없는 메뉴', w - (nx - x) - pw - 54);
-    text(nm, nx, ry + rec.rowH / 2);
-    const nmw = textWidth(nm);
-    stroke(COL['paper-line']); strokeWeight(1.2);
-    for (let dx = nx + nmw + 8; dx < x + w - PRICE_R - pw - 8; dx += 6) point(dx, ry + rec.rowH / 2 + 5);
-    noStroke(); textFont(FONT_NUM); textSize(14); textAlign(RIGHT, CENTER); fill(COL['paper-ink']);
+    textStyle(NORMAL); textFont(FONT_BODY); textSize(15); fill(it.name ? COL['paper-ink'] : COL.muted); textAlign(LEFT, CENTER);
+    text(fitText(it.name || '이름 없는 메뉴', w - (nx - x) - pw - 54), nx, ry + rec.rowH / 2);
+    textFont(FONT_NUM); textStyle(BOLD); textAlign(RIGHT, CENTER); fill(COL['paper-ink']);
     text(priceStr, x + w - PRICE_R, ry + rec.rowH / 2);
+    textStyle(NORMAL);
     pop();
     if (it.mode !== 'none') drawClearButton(x + w - 20, ry + rec.rowH / 2, clearBtnAt(mouseX, mouseY) === it);
   });
   // 합계
   const fy = rec.rowsTop + r.items.length * rec.rowH + 8;
-  dashed(window, x + 16, x + w - 16, fy);
-  textFont(FONT_BODY); textSize(15); textStyle(BOLD); fill(COL['paper-ink']); textAlign(LEFT, BASELINE);
-  text('합계', x + 16, fy + 28);
-  textFont(FONT_NUM); textAlign(RIGHT, BASELINE); text(won(receiptSum(r)), x + w - PRICE_R, fy + 28);
+  stroke(COL['paper-line']); strokeWeight(1); line(x + 18, fy, x + w - 18, fy); noStroke();
+  textFont(FONT_BODY); textSize(16); textStyle(BOLD); fill(COL['paper-ink']); textAlign(LEFT, BASELINE);
+  text('합계', x + 18, fy + 30);
+  textFont(FONT_NUM); textSize(18); textAlign(RIGHT, BASELINE); text(won(receiptSum(r)), x + w - PRICE_R, fy + 30);
   textStyle(NORMAL);
   const left = r.items.filter(it => !shareOf(it).length);
   textFont(FONT_BODY); textSize(13); textAlign(LEFT, BASELINE);
-  if (left.length) { fill('#b5420f'); text(`안 나눈 메뉴 ${left.length}개 · ${won(left.reduce((s, it) => s + (Number(it.price) || 0), 0))}`, x + 16, fy + 52); }
-  else { fill('#0d7f62'); text('이 영수증은 다 나눴어요', x + 16, fy + 52); }
+  if (left.length) { fill(COL.warn); text(`안 나눈 메뉴 ${left.length}개 · ${won(left.reduce((s, it) => s + (Number(it.price) || 0), 0))}`, x + 18, fy + 54); }
+  else { fill(COL.accent); textStyle(BOLD); text('이 영수증은 다 나눴어요', x + 18, fy + 54); textStyle(NORMAL); }
 }
+
 
 // [AI 생성] 메뉴 줄 오른쪽의 배정 풀기(×) 단추. 금액은 이 단추 자리만큼 왼쪽에 씀
 const PRICE_R = 40;
 function drawClearButton(cx, cy, hot) {
-  noStroke(); fill(hot ? '#b5420f' : 'rgba(38,36,31,0.12)'); circle(cx, cy, 20);
-  stroke(hot ? '#ffffff' : '#6b665b'); strokeWeight(1.8);
+  noStroke(); fill(hot ? COL.warn : COL.soft); circle(cx, cy, 22);
+  stroke(hot ? '#ffffff' : COL.muted); strokeWeight(1.8);
   line(cx - 4, cy - 4, cx + 4, cy + 4); line(cx + 4, cy - 4, cx - 4, cy + 4);
   noStroke();
 }
 
+
 // [AI 생성] 메뉴 줄 왼쪽의 배정 표시 (사람 색 점 / '모두' / '술' / 빈 동그라미)
 function drawAssignMark(it, cx, cy) {
   const ids = shareOf(it);
-  if (it.mode === 'all' || it.mode === 'drinkers') {
+  // '모두'는 딱지로, 술 마신 사람끼리는 그 사람들 색 점으로 (술·음료 표시 '술' 딱지와 겹치지 않게)
+  if (it.mode === 'all' || (it.mode === 'drinkers' && !ids.length)) {
     const label = it.mode === 'all' ? '모두' : '술';
-    noStroke(); fill(it.mode === 'all' ? '#0d7f62' : '#6a4c93');
-    rect(cx - 15, cy - 9, 30, 18, 9);
-    fill('#ffffff'); textFont(FONT_BODY); textSize(11); textAlign(CENTER, CENTER); text(label, cx, cy);
+    noStroke(); fill(it.mode === 'all' ? COL['accent-soft'] : COL['drink-soft']);
+    rect(cx - 16, cy - 10, 32, 20, 6);
+    fill(it.mode === 'all' ? COL.accent : COL.drink); textFont(FONT_BODY); textStyle(BOLD); textSize(11); textAlign(CENTER, CENTER); text(label, cx, cy);
+    textStyle(NORMAL);
     return;
   }
   if (!ids.length) {
-    noFill(); stroke('#b5420f'); strokeWeight(1.6); circle(cx, cy, 13); noStroke();
+    noFill(); stroke(COL.line); strokeWeight(2); circle(cx, cy, 16); noStroke();
     return;
   }
   const shown = ids.slice(0, 3);
   shown.forEach((id, k) => {
     const p = personById(id);
     stroke(COL.paper); strokeWeight(2); fill(PALETTE[p.c]);
-    circle(cx - (shown.length - 1) * 5 + k * 10, cy, 14);
+    circle(cx - (shown.length - 1) * 5 + k * 10, cy, 16);
   });
   noStroke();
-  if (ids.length > 3) { fill('#6b665b'); textFont(FONT_NUM); textSize(10); textAlign(LEFT, CENTER); text('+' + (ids.length - 3), cx + 12, cy); }
+  if (ids.length > 3) { fill(COL.muted); textFont(FONT_NUM); textSize(10); textAlign(LEFT, CENTER); text('+' + (ids.length - 3), cx + 12, cy); }
 }
+
 
 // [AI 생성] '모두 같이' / '술 마신 사람끼리' 칸
 function drawZones() {
   const drinkers = state.people.filter(p => p.drink).length;
   LAY.zones.forEach(z => {
     const hot = hoverTarget && hoverTarget.zone === z.mode;
+    const isDrink = z.mode === 'drinkers';
     const label = z.mode === 'all' ? '모두 같이 나누기' : '술 마신 사람끼리';
     const sub = z.mode === 'all' ? `${state.people.length}명이 똑같이 · 누르면 남은 메뉴 전부`
       : (drinkers ? `${drinkers}명이 똑같이 · 누르면 남은 술·음료` : "먼저 '술 마심'을 표시하세요");
-    stroke(hot ? COL.accent : COL.line); strokeWeight(hot ? 2.5 : 1.5);
-    drawingContext.setLineDash(hot ? [] : [6, 5]);
-    fill(hot ? COL['accent-soft'] : COL.surface);
-    rect(z.x, z.y, z.w, z.h, 12);
-    drawingContext.setLineDash([]);
-    noStroke(); fill(COL.ink); textFont(FONT_BODY); textSize(15); textStyle(BOLD); textAlign(CENTER, BASELINE);
+    noStroke(); fill(hot ? COL['accent-soft'] : (isDrink ? COL['drink-soft'] : COL.soft));
+    if (hot) { stroke(COL.accent); strokeWeight(2); }
+    rect(z.x, z.y, z.w, z.h, 16);
+    noStroke(); fill(isDrink ? COL.drink : COL.ink); textFont(FONT_BODY); textSize(15); textStyle(BOLD); textAlign(CENTER, BASELINE);
     text(fitText(label, z.w - 16), z.x + z.w / 2, z.y + 27);
-    textStyle(NORMAL); textSize(12); fill(z.mode === 'drinkers' && !drinkers ? COL.warn : COL.muted);
+    textStyle(NORMAL); textSize(12); fill(isDrink && !drinkers ? COL.warn : COL.muted);
     text(fitText(sub, z.w - 16), z.x + z.w / 2, z.y + 46);
   });
 }
+
 
 // [AI 생성] 사람 얼굴 (메뉴를 끌고 오면 입을 벌림)
 function drawAvatars(t) {
@@ -1146,14 +1146,16 @@ function drawAvatars(t) {
     const since = pulse[a.id] ? millis() - pulse[a.id] : 9999;
     const bump = reduceMotion ? 0 : (since < 400 ? Math.sin((since / 400) * Math.PI) * 6 : 0);
     const cx = a.x + a.w / 2, cy = a.y + 40;
-    if (hot) { noStroke(); fill(COL['accent-soft']); rect(a.x, a.y, a.w, a.h, 14); }
+    if (hot) { noStroke(); fill(COL['accent-soft']); rect(a.x, a.y, a.w, a.h, 18); noFill(); stroke(COL.accent); strokeWeight(2.5); circle(cx, cy, 70); noStroke(); }
     drawFace(window, cx, cy, 60 + bump, PALETTE[p.c], hot, p.drink);
     noStroke(); fill(COL.ink); textFont(FONT_BODY); textStyle(BOLD); textSize(14); textAlign(CENTER, BASELINE);
     text(fitText(p.name, a.w - 8), cx, a.y + 92);
-    textStyle(NORMAL); textFont(FONT_NUM); textSize(12); fill(COL.muted);
+    textFont(FONT_NUM); textSize(13); fill(COL.muted);
     text(won(t.per[p.id].amount), cx, a.y + 110);
+    textStyle(NORMAL);
   });
 }
+
 
 // [AI 생성] 얼굴 그리기 (g: 캔버스나 그래픽, open: 입 벌림, drink: 술잔 표시)
 function drawFace(g, cx, cy, d, col, open, drink) {
@@ -1184,12 +1186,12 @@ function drawMug(g, cx, cy, s, col) {
 // [AI 생성] 사람별 금액 막대그래프 (배정할 때마다 늘어남)
 function drawBars(t) {
   const b = LAY.bars;
-  noStroke(); fill(COL.ink); textFont(FONT_BODY); textStyle(BOLD); textSize(15); textAlign(LEFT, BASELINE);
+  noStroke(); fill(COL.ink); textFont(FONT_BODY); textStyle(BOLD); textSize(16); textAlign(LEFT, BASELINE);
   text('사람별 금액', b.x, b.y);
   textStyle(NORMAL); textSize(13); fill(COL.muted); textAlign(RIGHT, BASELINE);
   text(`나눈 금액 ${won(t.assigned)} / ${won(t.grand)}`, b.x + b.w, b.y);
   const max = Math.max(1, ...state.people.map(p => t.per[p.id].amount));
-  const nameW = 64, amtW = 92;
+  const nameW = 64, amtW = 96;
   const trackW = Math.max(40, b.w - nameW - amtW);
   state.people.forEach((p, i) => {
     const y = b.y + 18 + i * b.rowH;
@@ -1197,26 +1199,30 @@ function drawBars(t) {
     const cur = shownBars[p.id] == null ? target : shownBars[p.id];
     const next = reduceMotion ? target : cur + (target - cur) * 0.18;
     shownBars[p.id] = Math.abs(next - target) < 1 ? target : next;
-    fill(COL.ink); textFont(FONT_BODY); textSize(13); textAlign(LEFT, CENTER);
+    fill(COL.ink); textFont(FONT_BODY); textSize(14); textAlign(LEFT, CENTER);
     text(fitText(p.name, nameW - 8), b.x, y + 10);
-    fill(COL.line); rect(b.x + nameW, y + 3, trackW, 14, 7);
-    fill(PALETTE[p.c]); rect(b.x + nameW, y + 3, trackW * (shownBars[p.id] / max), 14, 7);
-    fill(COL.ink); textFont(FONT_NUM); textSize(13); textAlign(RIGHT, CENTER);
+    fill(COL.soft); rect(b.x + nameW, y + 5, trackW, 10, 5);
+    fill(PALETTE[p.c]); rect(b.x + nameW, y + 5, trackW * (shownBars[p.id] / max), 10, 5);
+    fill(COL.ink); textFont(FONT_NUM); textStyle(BOLD); textSize(14); textAlign(RIGHT, CENTER);
     text(won(shownBars[p.id]), b.x + b.w, y + 10);
+    textStyle(NORMAL);
   });
 }
+
 
 // [AI 생성] 끌고 다니는 메뉴 표
 function drawDragTicket(it) {
   const label = (it.name || '메뉴') + '  ' + won(Number(it.price) || 0);
-  textFont(FONT_BODY); textSize(14);
-  const w = Math.min(textWidth(label) + 28, 260), h = 34;
+  textFont(FONT_BODY); textSize(14); textStyle(BOLD);
+  const w = Math.min(textWidth(label) + 32, 260), h = 38;
   const x = mouseX - w / 2, y = mouseY - h - 6;
-  noStroke(); fill(0, 0, 0, 40); rect(x + 2, y + 4, w, h, 8);
-  fill(COL.paper); stroke(COL.accent); strokeWeight(2); rect(x, y, w, h, 8);
-  noStroke(); fill(COL['paper-ink']); textAlign(CENTER, CENTER);
+  noStroke(); fill(0, 0, 0, 30); rect(x, y + 4, w, h, 12);
+  fill(COL.surface); stroke(COL.accent); strokeWeight(2); rect(x, y, w, h, 12);
+  noStroke(); fill(COL.ink); textAlign(CENTER, CENTER);
   text(fitText(label, w - 16), x + w / 2, y + h / 2);
+  textStyle(NORMAL);
 }
+
 
 // [AI 생성] 글자가 길면 … 로 줄임
 function fitText(s, maxW) {
