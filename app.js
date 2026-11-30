@@ -205,6 +205,36 @@ function goStep(n) {
 
 // ---------------- 1단계: 사진 올리기 + 글자 인식 ----------------
 
+// [AI 생성] '1차', '2차'처럼 자동으로 붙은 이름은 지운 뒤 순서대로 다시 붙임 (직접 바꾼 이름은 그대로)
+function renumberReceipts() {
+  state.receipts.forEach((r, i) => { if (/^\d+차$/.test(r.name)) r.name = (i + 1) + '차'; });
+}
+
+// [AI 생성] 1단계에서 영수증 지우기. 실수했을 때를 위해 6초 동안 되돌릴 수 있음
+let removeUndo = null;
+function removeReceipts(ids, msg) {
+  removeUndo = {
+    receipts: state.receipts.slice(), names: state.receipts.map(r => r.name),
+    current: state.current, photos: Object.assign({}, photos), msg, until: Date.now() + 6000
+  };
+  state.receipts = state.receipts.filter(r => !ids.includes(r.id));
+  ids.forEach(id => { delete photos[id]; });
+  renumberReceipts();
+  state.current = Math.min(state.current, Math.max(0, state.receipts.length - 1));
+  goStep(1);                                   // 목록과 위쪽 단계 칸(갈 수 있는지)을 다시 그림
+  setTimeout(() => { if (removeUndo && Date.now() >= removeUndo.until) { removeUndo = null; if (state.step === 1) renderStep1(); } }, 6100);
+}
+function undoRemove() {
+  if (!removeUndo || Date.now() >= removeUndo.until) return;
+  const u = removeUndo; removeUndo = null;
+  state.receipts = u.receipts;
+  state.receipts.forEach((r, i) => { r.name = u.names[i]; });
+  Object.keys(photos).forEach(k => { delete photos[k]; });
+  Object.assign(photos, u.photos);
+  state.current = u.current;
+  goStep(1);
+}
+
 // [AI 생성] 올린 영수증 목록
 function renderStep1() {
   const box = document.getElementById('receiptList');
@@ -220,10 +250,17 @@ function renderStep1() {
     num.textContent = `메뉴 ${r.items.length}개 · ${won(receiptSum(r))}`;
     const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = '확인';
     edit.onclick = () => { state.current = i; goStep(2); };
-    chip.append(name, num, edit);
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'quiet del'; del.textContent = '지우기';
+    del.setAttribute('aria-label', r.name + ' 지우기');
+    del.onclick = () => { if (!ocrBusy) removeReceipts([r.id], `${r.name} 영수증을 지웠어요.`); };
+    chip.append(name, num, edit, del);
     box.append(chip);
   });
   document.getElementById('toStep2').disabled = !canGo(2);
+  document.getElementById('removeAll').hidden = state.receipts.length < 2;
+  const live = removeUndo && Date.now() < removeUndo.until;
+  document.getElementById('removeNote').hidden = !live;
+  if (live) document.getElementById('removeMsg').textContent = removeUndo.msg;
 }
 
 let ocrWorkerP = null;
@@ -1346,10 +1383,15 @@ function bootApp() {
     const it = makeItem('', 0); r.items.push(it); persist();
     const row = itemRow(r, it); document.getElementById('itemList').append(row); row.querySelector('input').focus();
   };
+  document.getElementById('removeAll').onclick = () => {
+    if (!ocrBusy) removeReceipts(state.receipts.map(r => r.id), `영수증 ${state.receipts.length}장을 모두 지웠어요.`);
+  };
+  document.getElementById('removeUndo').onclick = undoRemove;
   document.getElementById('deleteReceipt').onclick = () => {
     const r = curReceipt(); if (!r) return;
     state.receipts = state.receipts.filter(x => x !== r);
     delete photos[r.id];
+    renumberReceipts();
     state.current = Math.max(0, state.current - 1);
     persist();
     if (state.receipts.length) renderStep2(); else goStep(1);

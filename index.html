@@ -130,6 +130,7 @@ label.drop span { color: var(--muted); font-size: 13px; }
 }
 .chip .num { font-family: var(--font-num); font-size: 13px; color: var(--muted); }
 .chip button { min-height: 30px; padding: 2px 9px; border-radius: 8px; }
+.chip button.del { color: var(--warn); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; align-items: start; }
@@ -245,8 +246,9 @@ textarea {
       <div class="row end"><button id="pasteBtn" class="primary" type="button">글에서 메뉴 넣기</button></div>
     </details>
     <div>
-      <p class="muted" style="margin:0 0 8px">올린 영수증</p>
+      <div class="row" style="margin:0 0 8px"><span class="muted">올린 영수증</span><span class="spacer"></span><button id="removeAll" class="quiet" type="button" hidden>모두 지우기</button></div>
       <div id="receiptList" class="chips"></div>
+      <p id="removeNote" class="hint" style="margin-top:8px" hidden><span id="removeMsg"></span> <button id="removeUndo" type="button">되돌리기</button></p>
     </div>
     <div class="row">
       <button id="manualBtn" type="button">사진 없이 직접 입력</button>
