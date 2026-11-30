@@ -1313,6 +1313,28 @@ function bootApp() {
   dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
   dz.addEventListener('dragleave', () => dz.classList.remove('over'));
   dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); handleFiles(e.dataTransfer.files); });
+  // [AI 생성] 샘플 영수증으로 해 보기: 저장소 samples/ 폴더의 사진을 받아서, 사진을 고른 것과 똑같이 처리
+  const sampleBtns = document.querySelectorAll('[data-sample]');
+  sampleBtns.forEach(b => {
+    b.onclick = async () => {
+      if (ocrBusy) return;
+      sampleBtns.forEach(x => { x.disabled = true; });   // 읽는 동안 또 누르지 않게
+      try {
+        const url = b.dataset.sample;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        const blob = await res.blob();
+        const type = blob.type.startsWith('image/') ? blob.type : (url.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+        await handleFiles([new File([blob], url.split('/').pop(), { type })]);
+      } catch (e) {
+        const err = document.getElementById('ocrError');
+        err.textContent = '샘플 사진을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+        err.hidden = false;
+      } finally {
+        sampleBtns.forEach(x => { x.disabled = false; });
+      }
+    };
+  });
   document.getElementById('pasteBtn').onclick = addPastedReceipt;
   document.getElementById('toStep2').onclick = () => goStep(2);
   document.getElementById('back1').onclick = () => goStep(1);

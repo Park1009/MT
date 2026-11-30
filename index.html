@@ -109,6 +109,8 @@ label.drop {
 label.drop.over { border-color: var(--accent); background: var(--accent-soft); }
 label.drop strong { font-size: 17px; }
 label.drop span { color: var(--muted); font-size: 13px; }
+.samples { margin-top: 10px; }
+.samples .muted { font-size: 13px; }
 .progress { display: grid; gap: 8px; }
 .tips { margin: 0; padding-left: 1.2em; color: var(--muted); font-size: 13px; display: grid; gap: 2px; }
 .paste { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--bg); }
@@ -206,6 +208,11 @@ textarea {
       <span>또는 사진 파일을 여기로 끌어다 놓기 · JPG, PNG</span>
       <input id="fileInput" type="file" accept="image/*" multiple hidden>
     </label>
+    <div class="row samples">
+      <span class="muted">영수증이 없으면 샘플로 해 보기</span>
+      <button type="button" data-sample="samples/sample1.jpg">샘플 1 · 중식당</button>
+      <button type="button" data-sample="samples/sample2.webp">샘플 2 · 고깃집 (술 포함)</button>
+    </div>
     <ul class="tips">
       <li>밝은 곳에서, 영수증을 평평하게 펴고 위에서 똑바로 찍기</li>
       <li>영수증이 사진에 꽉 차게, 그림자와 빛 반사는 피하기</li>
