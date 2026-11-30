@@ -25,6 +25,7 @@ const isNum = t => /^[\d,.xX×*@]+$/.test(t) && /\d/.test(t);
 // [AI 생성] 메뉴 이름 다듬기
 const cleanName = s => {
   let t = s.normalize('NFKC')
+    .replace(/(^|\s)모[든등동돔](?=\s|\d|$)/g, '$1모듬')   // '모듬'이 흔히 '모든·모등·모동·모돔'으로 읽힘 (메뉴 이름에는 거의 없는 낱말)
     .replace(/^[\d\s.)*\-·•|:;'"`~_]+/, '')
     .replace(/[|:;'"`~_*§¦\[\]{}<>]+/g, ' ')
     .replace(/\s+/g, ' ').trim()
@@ -73,7 +74,11 @@ function parseReceipt(raw) {
                .replace(/\(\s*비?\s*[과면]\s*세\s*\)/g, ' ')   // 메뉴 이름 옆 '(과세)', '(면세)' 표시는 세금 줄이 아님
                .replace(/\s+/g, ' ').trim();
     if (line.length < 2) continue;
-    let tokens = line.split(' ').map(fixToken).filter(t => !/^[^\d가-힣A-Za-z]+$/.test(t));
+    // '추가 2,000원  2,000 1 2,000'처럼 이름 안의 '…원'(뒤에 금액 숫자가 더 있음)은 이름으로 남김
+    const parts = line.split(' ');
+    let tokens = parts.map((t, i) => /\d원$/.test(t) && i >= 1 && /[가-힣]/.test(parts.slice(0, i).join('')) &&
+        i <= parts.length - 3 && parts.slice(i + 1).every(x => /^[\d,.]+$/.test(x)) ? t : fixToken(t))
+      .filter(t => !/^[^\d가-힣A-Za-z]+$/.test(t));
     // '6,000 1개 6,000'의 '1개'·'개'는 수량
     for (let i = 1; i < tokens.length; i++) {
       const m = tokens[i].match(/^(\d{0,2})(개|잔|병|EA|ea)$/);
@@ -136,6 +141,14 @@ function parseReceipt(raw) {
     // 쉼표 있는 금액이 같이 있으면 7자리 이상 쉼표 없는 숫자도 상품 코드로 봄
     const hasComma = tail.some(t => /\d,\d{3}/.test(t));
     for (let i = tail.length - 1; i >= 0; i--) if (/^\d{8,}$/.test(tail[i]) || (hasComma && /^\d{7,}$/.test(tail[i]))) tail.splice(i, 1);
+    // '모듬 1  10,000 1 10,000', '모듬 3  30,000 30,000'처럼 이름 끝 숫자가 단가·금액 앞에 오면 그 숫자는 이름의 일부
+    // (수량이라면 단가 × 수량 = 금액이어야 하는데, 뒤 숫자들끼리 이미 맞으므로 수량이 아님)
+    if (/^\d{1,2}$/.test(tail[0] || '') && /[가-힣]/.test(tokens.join(''))) {
+      const n = tail.map(toNum), L = n.length;
+      const withQty = L >= 4 && /^\d{1,2}$/.test(tail[L - 2]) && n[L - 3] * n[L - 2] === n[L - 1];
+      const noQty = L === 3 && n[0] >= 2 && n[1] >= 100 && n[1] === n[2];
+      if (withQty || noQty) tokens.push(tail.shift());
+    }
     let name = cleanName(tokens.join(' '));
     const prevSmall = lastSmall;
     lastSmall = null;

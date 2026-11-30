@@ -95,6 +95,25 @@ function detectReceiptBox(src) {
     x2: Math.min(w - 1, cr[1] + padX) / scale, y2: Math.min(h - 1, rr[1] + padY) / scale
   };
   const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
+  // 영수증이 사진을 꽉 채우고 한쪽에 그림자가 진 경우, 밝은 쪽만 영수증으로 잡힘
+  // → 글자 획의 40% 넘게 상자 밖에 있으면 글자가 있는 곳까지 상자를 넓힘
+  //   (실제 영수증 21장은 상자 밖 글자 획이 0~20%, 그림자 진 영수증은 72%)
+  const m = boxBlur(g, w, h, Math.max(4, Math.round(Math.max(w, h) / 60)));
+  const xs = [], ys = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (g[i] < m[i] - 30) { xs.push(x); ys.push(y); } }
+  if (xs.length >= 300) {
+    const bx0 = box.x * scale, by0 = box.y * scale, bx1 = box.x2 * scale, by1 = box.y2 * scale;
+    let out = 0;
+    for (let i = 0; i < xs.length; i++) if (xs[i] < bx0 || xs[i] > bx1 || ys[i] < by0 || ys[i] > by1) out++;
+    if (out / xs.length > 0.4) {
+      const q = (a, p) => { const s = Float32Array.from(a).sort(); return s[Math.floor(p * (s.length - 1))]; };
+      const pad = Math.round(Math.max(w, h) * 0.02);
+      box.x = Math.min(box.x, Math.max(0, q(xs, 0.01) - pad) / scale);
+      box.y = Math.min(box.y, Math.max(0, q(ys, 0.01) - pad) / scale);
+      box.x2 = Math.max(box.x2, Math.min(w - 1, q(xs, 0.99) + pad) / scale);
+      box.y2 = Math.max(box.y2, Math.min(h - 1, q(ys, 0.99) + pad) / scale);
+    }
+  }
   const area = (box.x2 - box.x) * (box.y2 - box.y) / (W * H);
   if (area < 0.05) return null;          // 너무 작으면 잘못 찾은 것
   return { x: box.x, y: box.y, w: box.x2 - box.x, h: box.y2 - box.y };
