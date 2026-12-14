@@ -1442,4 +1442,15 @@ function bootApp() {
   document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '전체화면 끝내기' : '전체화면'; });
   if (state.step === 3 && !canGo(3)) state.step = 1;
   goStep(state.step || 1);
+  preloadPaddle();
+}
+
+// [AI 생성] 첫 화면이 다 뜨고 한가할 때 PaddleOCR 모델(약 30MB)을 미리 받아 둠
+// → 첫 사진을 올렸을 때 모델을 받느라 오래 기다리지 않게. 데이터 절약 모드면 받지 않음
+function preloadPaddle() {
+  const conn = navigator.connection;
+  if (conn && conn.saveData) return;
+  const start = () => getPaddle();
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 4000 }) : setTimeout(start, 1500));
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
 }

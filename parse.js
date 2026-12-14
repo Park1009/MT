@@ -1,7 +1,15 @@
 // [AI 생성] 영수증 글자 인식 결과(텍스트)에서 메뉴·가격·합계를 뽑는 함수
 // 인식이 조금 틀려도 버티도록: 숫자 속 O→0 같은 오인식 고치기, 줄 끝 잡문자 지우기,
 // '107 000'처럼 끊긴 금액 잇기, 이름과 가격이 두 줄로 나뉜 경우 합치기
-const DRINK = /(소주|맥주|생맥|하이볼|막걸리|와인|사케|위스키|칵테일|콜라|사이다|음료|커피|아메리카노|라떼|에이드|주스|참이슬|처음처럼|진로|카스|테라|켈리|클라우드|하이트|소맥|청하|맥콜|환타|스프라이트|탄산|토닉|보드카|데킬라|뱅쇼|beer|soju|cola|coke|wine|highball)/i;
+const DRINK = /(소주|맥주|생맥|하이볼|막걸리|와인|사케|위스키|칵테일|콜라|사이다|음료|커피|아메리카노|라떼|에이드|주스|참이슬|처음처럼|진로|카스|테라|켈리|클라우드|하이트|소맥|청하|맥콜|환타|스프라이트|탄산|토닉|보드카|데킬라|뱅쇼|beer|soju|\bcola\b|coke|wine|highball)/i;
+// 술·음료 이름이 들어 있지만 음식인 낱말 (카스테라의 '카스', 테라스의 '테라', 사케동의 '사케', Chocolate의 'cola' 등)
+const NOT_DRINK = /(카스테라|카스텔라|카스타드|테라스|사케동|콜라겐|클라우드\s*(치즈|케이크|케익|빵|브레드|번)|커피\s*(번|빵|콩빵|케이크|케익)|와인\s*(삼겹|숙성))/gi;
+
+// [AI 생성] 메뉴 이름이 술·음료인지: 음식 낱말을 먼저 지우고 술·음료 낱말이 남았는지 봄
+// ('카스테라'는 음료 아님, '카스테라 + 카스'는 '카스'가 남아서 음료)
+function isDrink(name) {
+  return DRINK.test(String(name || '').replace(NOT_DRINK, ' '));
+}
 // 세금·공급가 줄 (합계보다 먼저 걸러야 '공급가액'을 합계로 착각하지 않음)
 const TAX = /(공\s*급|부\s*가|과\s*세|면\s*세|가\s*[액맥]|vat)/i;
 // 합계 줄. 인식이 흔히 틀리는 모양(합겨, 금맥, 받율 등)도 받아 줌
@@ -163,7 +171,7 @@ function parseReceipt(raw) {
       if (orphan && /[가-힣]{2,}/.test(name) && !seenTotal) {
         const raw = name;
         name = fixMenuName(name);
-        items.push({ name: orphan.qty > 1 ? `${name} ×${orphan.qty}` : name, raw, qty: orphan.qty, price: orphan.amount, drink: DRINK.test(name), line: orphan.line, nameLine: li });
+        items.push({ name: orphan.qty > 1 ? `${name} ×${orphan.qty}` : name, raw, qty: orphan.qty, price: orphan.amount, drink: isDrink(name), line: orphan.line, nameLine: li });
         unnamed.splice(unnamed.indexOf(orphan), 1);
         orphan = null; pendingName = null;
         continue;
@@ -217,7 +225,7 @@ function parseReceipt(raw) {
     if (/^[가-힣\s,.]{1,4}[계겨게]$/.test(name.replace(/\s/g, '')) && name.replace(/\s/g, '').length <= 3) { total = total || amount; seenTotal = true; continue; }
     const baseName = name;
     name = fixMenuName(name);
-    const item = { name: qty > 1 ? `${name} ×${qty}` : name, raw: baseName, qty, price: amount, drink: DRINK.test(name), line: li, nameLine };
+    const item = { name: qty > 1 ? `${name} ×${qty}` : name, raw: baseName, qty, price: amount, drink: isDrink(name), line: li, nameLine };
     items.push(item);
     if (tail.length === 1 && /^\d{3}$/.test(tail[0]) && /[가-힣]/.test(baseName)) lastSmall = { item, base: baseName + ' ' + tail[0] };
   }
@@ -341,7 +349,7 @@ function zipColumns(raw) {
   return used.map((nm, i) => {
     let q = qtys.length === n ? qtys[i] : (units ? amounts[i] / units[i] : 1);
     const name = fixMenuName(nm);
-    return { name: q > 1 ? `${name} ×${q}` : name, price: amounts[i], drink: DRINK.test(name) };
+    return { name: q > 1 ? `${name} ×${q}` : name, price: amounts[i], drink: isDrink(name) };
   });
 }
 

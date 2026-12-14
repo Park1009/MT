@@ -534,7 +534,7 @@ function markChecks(parsed, rows, below = CHECK_BELOW, keepAbove = null) {
     if (it.raw != null && minC != null) {
       const nm = low ? fixMenuName(it.raw, 2) : (keepAbove != null && minC >= keepAbove ? it.raw : fixMenuName(it.raw));
       it.name = it.qty > 1 ? `${nm} ×${it.qty}` : nm;
-      it.drink = DRINK.test(nm);
+      it.drink = isDrink(nm);
     }
     it.check = low || !/[가-힣]{2,}|[A-Za-z]{3,}/.test(it.name);
   });
